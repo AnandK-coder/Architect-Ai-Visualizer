@@ -19,7 +19,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Clock,
-  Play
+
 } from 'lucide-react';
 import { MOCK_CODEBASES, FileNode, CodebaseSchema } from './utils/mockCodebaseData';
 import CityVisualizer3D from './components/CityVisualizer3D';
@@ -43,13 +43,9 @@ export default function App() {
   const [ingestionLog, setIngestionLog] = useState<string[]>([]);
   const [customCodebases, setCustomCodebases] = useState<Record<string, CodebaseSchema>>({});
 
-  // Next-Level Sci-Fi HUD States
-  const [isTourActive, setIsTourActive] = useState(false);
-  const [tourLog, setTourLog] = useState("Auto-Pilot tour ready. Click to begin.");
+  // Chaos Engineering States
   const [isChaosActive, setIsChaosActive] = useState(false);
   const [chaosTargetName, setChaosTargetName] = useState<string | null>(null);
-  const [traceConnection, setTraceConnection] = useState<{ from: string; to: string } | null>(null);
-  const [traceLog, setTraceLog] = useState<string[]>([]);
 
   const codebase = customCodebases[activeCodebaseId] || MOCK_CODEBASES[activeCodebaseId] || MOCK_CODEBASES.saas_platform;
 
@@ -531,70 +527,11 @@ export default function App() {
                   codebase={codebase}
                   onSelectFile={(file) => setSelectedFile(file)}
                   onUpdateCodebase={handleUpdateCodebase}
-                  isTourActive={isTourActive}
-                  onTourLog={(log) => setTourLog(log)}
                   isChaosActive={isChaosActive}
                   chaosTargetName={chaosTargetName}
-                  traceConnection={traceConnection}
-                  onTraceComplete={() => {
-                    setTraceConnection(null);
-                    setTraceLog(prev => [...prev, `[${new Date().toLocaleTimeString()}] TRACE COMPLETE: HTTP/1.1 200 OK`]);
-                  }}
                 />
 
-                {/* Floating Sci-Fi HUD Control Panel */}
-                <div className="absolute top-4 left-4 bg-slate-950/80 backdrop-blur border border-slate-850 p-4 rounded-xl w-72 space-y-4 shadow-2xl z-10">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5 font-mono">
-                      <Sparkles className="h-4 w-4 text-indigo-400" />
-                      COCKPIT HUD SYSTEM
-                    </span>
-                    {isTourActive && (
-                      <span className="flex h-2 w-2 relative">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-550"></span>
-                      </span>
-                    )}
-                  </div>
 
-                  {/* Cinematic Tour Button */}
-                  <div className="space-y-1.5">
-                    <button
-                      onClick={() => setIsTourActive(!isTourActive)}
-                      className={`w-full text-xs font-semibold py-2 px-3 rounded-lg transition-all flex items-center justify-center gap-2 ${isTourActive ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : 'bg-slate-900 border border-slate-800 hover:bg-slate-850 text-slate-300'}`}
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                      {isTourActive ? "Stop Auto-Pilot Tour" : "Start Auto-Pilot Tour"}
-                    </button>
-                    <div className="bg-[#05070f] border border-slate-900 p-2 rounded text-[9px] text-slate-500 font-mono h-10 overflow-y-auto leading-relaxed">
-                      {tourLog}
-                    </div>
-                  </div>
-
-                  {/* Live Request Tracers */}
-                  <div className="space-y-2 pt-2 border-t border-slate-900">
-                    <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest font-mono">Live API Tracers</span>
-                    <button
-                      onClick={() => {
-                        const routeFile = codebase.files.find(f => f.type === 'route')?.name || codebase.files[0].name;
-                        const serviceFile = codebase.files.find(f => f.type === 'service')?.name || codebase.files[1].name;
-                        setTraceConnection({ from: routeFile, to: serviceFile });
-                        setTraceLog([`[${new Date().toLocaleTimeString()}] TRACE START: ${routeFile} -> ${serviceFile}`]);
-                      }}
-                      disabled={!!traceConnection || isTourActive}
-                      className="w-full bg-slate-900 border border-slate-850 hover:bg-slate-850 text-[10px] py-1.5 rounded-lg font-semibold text-slate-350 disabled:opacity-40"
-                    >
-                      Trace Request Path
-                    </button>
-                    {traceLog.length > 0 && (
-                      <div className="bg-[#05070f] border border-slate-900 p-2 rounded text-[9px] text-cyan-400 font-mono h-12 overflow-y-auto space-y-1">
-                        {traceLog.map((log, i) => (
-                          <div key={i}>{log}</div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
               </div>
             </div>
           )}

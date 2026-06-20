@@ -10,12 +10,8 @@ interface CityVisualizer3DProps {
   codebase: CodebaseSchema;
   onSelectFile: (file: FileNode | null) => void;
   onUpdateCodebase?: (updated: CodebaseSchema) => void;
-  isTourActive: boolean;
-  onTourLog?: (log: string) => void;
   isChaosActive: boolean;
   chaosTargetName: string | null;
-  traceConnection: { from: string; to: string } | null;
-  onTraceComplete?: () => void;
 }
 
 // Color palettes for customization
@@ -54,59 +50,21 @@ const PALETTES = {
 
 type PaletteKey = keyof typeof PALETTES;
 
-const checkpoints = [
-  { cam: new THREE.Vector3(22, 16, 22), look: new THREE.Vector3(0, 0, 0), log: "Gateway proxy scan initialized..." },
-  { cam: new THREE.Vector3(12, 8, 12), look: new THREE.Vector3(-2, 2, -2), log: "Scanning UserService AST imports..." },
-  { cam: new THREE.Vector3(-12, 10, 12), look: new THREE.Vector3(-8, 1, 8), log: "Checking Postgres connection parameters..." },
-  { cam: new THREE.Vector3(15, 14, 15), look: new THREE.Vector3(4, 2, 4), log: "Analyzing billingService code complexity..." }
-];
-
 function CameraController({ 
-  isTourActive, 
-  onTourLog, 
   selectedNodePos 
 }: { 
-  isTourActive: boolean; 
-  onTourLog?: (log: string) => void; 
   selectedNodePos: THREE.Vector3 | null 
 }) {
   const { camera } = useThree();
-  const currentCheckpointIdx = useRef(0);
-  const checkpointTimer = useRef(0);
   const currentLookAt = useRef(new THREE.Vector3(0, 0, 0));
-  const prevTourActive = useRef(false);
 
-  useFrame((state, delta) => {
-    if (isTourActive) {
-      if (!prevTourActive.current) {
-        prevTourActive.current = true;
-        currentCheckpointIdx.current = 0;
-        checkpointTimer.current = 0;
-        if (onTourLog) onTourLog(checkpoints[0].log);
-      }
-
-      checkpointTimer.current += delta;
-      if (checkpointTimer.current >= 4.0) {
-        checkpointTimer.current = 0;
-        currentCheckpointIdx.current = (currentCheckpointIdx.current + 1) % checkpoints.length;
-        if (onTourLog) {
-          onTourLog(checkpoints[currentCheckpointIdx.current].log);
-        }
-      }
-
-      const curr = checkpoints[currentCheckpointIdx.current];
-      camera.position.lerp(curr.cam, 0.035);
-      currentLookAt.current.lerp(curr.look, 0.035);
-      camera.lookAt(currentLookAt.current);
-    } else if (selectedNodePos) {
+  useFrame((state) => {
+    if (selectedNodePos) {
       const targetCamPos = new THREE.Vector3(selectedNodePos.x + 8, selectedNodePos.y + 6, selectedNodePos.z + 8);
       camera.position.lerp(targetCamPos, 0.05);
       currentLookAt.current.lerp(selectedNodePos, 0.05);
       camera.lookAt(currentLookAt.current);
     } else {
-      if (prevTourActive.current) {
-        prevTourActive.current = false;
-      }
       const radius = 35;
       const angle = state.clock.elapsedTime * 0.03;
       camera.position.x = Math.sin(angle) * radius;
@@ -329,12 +287,10 @@ function DatabaseTower({ table, x, z, isSelected, onHover, onSelect }: DatabaseT
 interface ConnectionProps {
   fromPos: THREE.Vector3;
   toPos: THREE.Vector3;
-  traceConnection: { from: string; to: string } | null;
   fromName: string;
   toName: string;
   activeNodeName: string | null;
   colorScheme: PaletteKey;
-  onTraceComplete?: () => void;
   onHoverPath?: (info: any | null) => void;
   onClickPath?: () => void;
 }
@@ -342,16 +298,14 @@ interface ConnectionProps {
 function Connection({ 
   fromPos, 
   toPos, 
-  traceConnection, 
   fromName, 
   toName, 
   activeNodeName, 
   colorScheme, 
-  onTraceComplete,
   onHoverPath,
   onClickPath
 }: ConnectionProps) {
-  const isTraced = traceConnection && traceConnection.from === fromName && traceConnection.to === toName;
+
   
   // Three continuous packets running at offset intervals
   const flowProgress1 = useRef(0.0);
@@ -362,8 +316,7 @@ function Connection({
   const packetRef2 = useRef<THREE.Mesh>(null);
   const packetRef3 = useRef<THREE.Mesh>(null);
 
-  const tracerRef = useRef<THREE.Mesh>(null);
-  const traceProgress = useRef(0);
+
 
   const [hovered, setHovered] = useState(false);
 
@@ -397,18 +350,6 @@ function Connection({
     }
     if (packetRef3.current) {
       packetRef3.current.position.copy(curve.getPointAt(flowProgress3.current));
-    }
-
-    if (isTraced && tracerRef.current) {
-      traceProgress.current += delta * 0.65;
-      if (traceProgress.current >= 1.0) {
-        traceProgress.current = 0;
-        if (onTraceComplete) onTraceComplete();
-      } else {
-        tracerRef.current.position.copy(curve.getPointAt(traceProgress.current));
-      }
-    } else {
-      traceProgress.current = 0;
     }
   });
 
@@ -499,13 +440,6 @@ function Connection({
         </Html>
       )}
 
-      {isTraced && (
-        <mesh ref={tracerRef} position={[fromPos.x, fromPos.y + 0.2, fromPos.z]}>
-          <sphereGeometry args={[0.32, 16, 16]} />
-          <meshBasicMaterial color="#22d3ee" toneMapped={false} />
-          <pointLight color="#22d3ee" intensity={2} distance={6} />
-        </mesh>
-      )}
     </group>
   );
 }
@@ -514,12 +448,8 @@ export default function CityVisualizer3D({
   codebase,
   onSelectFile,
   onUpdateCodebase,
-  isTourActive,
-  onTourLog,
   isChaosActive,
   chaosTargetName,
-  traceConnection,
-  onTraceComplete
 }: CityVisualizer3DProps) {
   const [hoveredItem, setHoveredItem] = useState<{ name: string; type: string; details: string; loc?: number; vulns?: number } | null>(null);
   const [webglError, setWebglError] = useState(false);
@@ -670,7 +600,6 @@ export default function CityVisualizer3D({
     const updatedFiles = codebase.files.map(f => f.name === file.name ? { ...f, vulnerabilities: 0 } : f);
     const updatedVulns = codebase.vulnerabilities.filter(v => v.file !== file.path && !v.description.includes(file.name));
     onUpdateCodebase({ ...codebase, files: updatedFiles, vulnerabilities: updatedVulns });
-    if (onTourLog) onTourLog(`[Security Fix] Cleared vulnerabilities in ${file.name}. Warnings resolved.`);
   };
 
   const handleRefactorFile = (file: FileNode) => {
@@ -683,12 +612,10 @@ export default function CityVisualizer3D({
     } : f);
     const updatedRefactorings = codebase.refactorings.filter(r => r.file !== file.path);
     onUpdateCodebase({ ...codebase, files: updatedFiles, refactorings: updatedRefactorings });
-    if (onTourLog) onTourLog(`[Refactor Engine] Modularized ${file.name}. Size optimized down to ${newLoc} LOC.`);
   };
 
   const handleTriggerChaos = (file: FileNode) => {
     setGlitchFile(file.name);
-    if (onTourLog) onTourLog(`[Chaos Trigger] Local memory overload simulated in ${file.name}. Rendering structural strain...`);
     setTimeout(() => {
       setGlitchFile(null);
     }, 4000);
@@ -782,9 +709,6 @@ def process_node():
     if (onUpdateCodebase) {
       onUpdateCodebase(updatedCodebase);
     }
-    if (onTourLog) {
-      onTourLog(`[Code Editor] Saved ${editingFile.name}. Calculated new size: ${newLoc} LOC.`);
-    }
     setEditingFile(null);
   };
 
@@ -853,15 +777,6 @@ def process_node():
 
             <path d="M 120 220 L 400 120 L 680 220 L 400 320 Z" fill="none" stroke="url(#roadGrad)" strokeWidth="6" className="animate-pulse" />
 
-            {traceConnection && (
-              <circle r="6" fill="#22d3ee" className="glow-cyan">
-                <animateMotion
-                  dur="1.5s"
-                  repeatCount="indefinite"
-                  path="M 120 220 L 400 120 L 680 220 L 400 320 Z"
-                />
-              </circle>
-            )}
 
             {codebase.files.map((file, idx) => {
               const cols = 4;
@@ -889,7 +804,7 @@ def process_node():
               return (
                 <g
                   key={file.name}
-                  className={`cursor-pointer group/node transition-all ${isTourActive ? 'scale-105' : ''}`}
+                className={`cursor-pointer group/node transition-all`}
                   onClick={() => onSelectFile(file)}
                   onMouseEnter={() => setHoveredItem({ name: file.name, type: 'file', details: file.path, loc: file.loc, vulns: file.vulnerabilities })}
                   onMouseLeave={() => setHoveredItem(null)}
@@ -1136,10 +1051,8 @@ def process_node():
               <Connection
                 key={idx}
                 {...conn}
-                traceConnection={traceConnection}
                 activeNodeName={activeNodeName}
                 colorScheme={pathAesthetic}
-                onTraceComplete={onTraceComplete}
                 onHoverPath={setHoveredItem}
                 onClickPath={() => {
                   const midpoint = conn.fromPos.clone().add(conn.toPos).multiplyScalar(0.5);
@@ -1155,8 +1068,8 @@ def process_node():
 
             <Sparkles count={350} scale={[60, 20, 60]} size={5} speed={0.4} color={PALETTES[pathAesthetic].glow} noise={1} />
 
-            <CameraController isTourActive={isTourActive} onTourLog={onTourLog} selectedNodePos={selectedNodePos} />
-            <OrbitControls enableDamping dampingFactor={0.05} enabled={!isTourActive} />
+            <CameraController selectedNodePos={selectedNodePos} />
+            <OrbitControls enableDamping dampingFactor={0.05} />
 
             <EffectComposer>
               <Bloom luminanceThreshold={0.15} luminanceSmoothing={0.9} height={300} intensity={1.2} />
